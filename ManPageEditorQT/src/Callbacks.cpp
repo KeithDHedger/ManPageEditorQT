@@ -211,8 +211,7 @@ void ManPageEditorQT::doHelpMenuItems(MenuItemClass *mc)
 
 			case HELPMENUITEM:
 				{
-					AboutBoxClass	about(this->mainWindow);
-					about.showHelp(QString("%1/docs/help.html").arg(this->realDataDir));
+					AboutBoxClass::showHelp(QString("%1/docs/help.html").arg(this->realDataDir));
 				}
 				break;
 		}
