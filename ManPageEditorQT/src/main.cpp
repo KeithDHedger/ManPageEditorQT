@@ -93,8 +93,6 @@ manpageeditorqt [OPTION] [Manpage|/path/to/man/page]\n\
 				mpclass->lineWrap=QTextEdit::NoWrap;
 		}
 
-
-
 	if(cliargs.extraCliArgs.size()>0)
 		{
 			std::string			sfp;

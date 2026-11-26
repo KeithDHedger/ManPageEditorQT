@@ -23,6 +23,8 @@
 
 #include "globals.h"
 
+#define INDENTSPACES 8
+
 class ManpageConvertClass
 {
 	public:

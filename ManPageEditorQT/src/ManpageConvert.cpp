@@ -213,9 +213,11 @@ void ManpageConvertClass::importManpage(QString filepath)
 	setenv("GROFF_SGR","1",1);
 	setenv("MANWIDTH","2000",1);
 	setenv("MAN_KEEP_FORMATTING","1",1);
+	setenv("MANROFFOPT",qPrintable(QString("-rBP=%1n -rIN=%1n").arg(INDENTSPACES)),1);
 
 	com=QString("echo -e '\n.SH \"\"'|cat '%1' -|sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'|man -l --no-justification --no-hyphenation -|ul|head -n -4").arg(adjfp);
 	sfp=rp.runExternalCommands(com.toStdString(),true);
+
 	if(sfp.empty()==true)
 		{
 			com=QString("echo -e '\n.SH \"\"'|cat '%1' -|sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'|man -l --no-justification --no-hyphenation -|head -n -4|tee \"/tmp/man.log.raw\"").arg(adjfp);
@@ -230,6 +232,7 @@ void ManpageConvertClass::importManpage(QString filepath)
 	unsetenv("GROFF_SGR");
 	unsetenv("MANWIDTH");
 	unsetenv("MAN_KEEP_FORMATTING");
+	unsetenv("MANROFFOPT");
 	content=QString::fromStdString(sfp);
 
 	sections=content.split(QRegularExpression("@SECTION@|@section@",QRegularExpression::DotMatchesEverythingOption|QRegularExpression::InvertedGreedinessOption),Qt::KeepEmptyParts);
@@ -248,7 +251,8 @@ void ManpageConvertClass::importManpage(QString filepath)
 			for (int k=3;k<lines.count();k++)
 				{
 					QString buf=lines.at(k);
-					buf.remove(0,7);
+					if(buf.isEmpty()==false && buf.length()>INDENTSPACES)
+						buf.remove(0,INDENTSPACES);
 					htmlstr+=buf+"\n";
 					htmlstr=htmlstr.replace("<","&lt;");
 					htmlstr=htmlstr.replace(">","&gt;");
