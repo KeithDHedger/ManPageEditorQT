@@ -1,4 +1,7 @@
 0.4.1
+Code update.
+Fixes to mandoc options.
+Fixes to MANROFFOPT's.
 Added (c) to findclass files.
 Added find.
 Standardised spell check.

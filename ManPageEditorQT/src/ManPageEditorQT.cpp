@@ -926,11 +926,12 @@ void ManPageEditorQT::doClear(void)
 
 void ManPageEditorQT::doPreView(void)
 {
-	runExternalProcClass	rp;
-//	rp.showCli=true;
+	QT_RunExternalProc	qtproc;
 
 	this->mpConv->exportManpage(this->tmpFolderName+"/preview",true);
-	rp.runExternalCommands(QString("%1 man '%2/preview'").arg(this->terminalCommand).arg(this->tmpFolderName).toStdString(),false,"/dev/null");
+
+	if(qtproc.setCommands(QStringList()<<QString("%1 man '%2/preview'").arg(this->terminalCommand).arg(this->tmpFolderName)))
+		qtproc.runCommands();
 }
 
 void ManPageEditorQT::doPrefs(void)

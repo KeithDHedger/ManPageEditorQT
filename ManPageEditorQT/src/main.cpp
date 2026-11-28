@@ -35,7 +35,7 @@ int main(int argc, char **argv)
 			{"selectpage",no_argument,NULL,'s'},
 			{0,0,0,0}
 		};
-	parse=cliargs.doCliArgs(argc,argv,long_options);
+	parse=cliargs.doCliArgs(argc,argv,long_options);//TODO//
 	if(parse==false)
 		{
 			fprintf(stderr,"%s\n%s",PACKAGE_STRING,"\
@@ -95,12 +95,12 @@ manpageeditorqt [OPTION] [Manpage|/path/to/man/page]\n\
 
 	if(cliargs.extraCliArgs.size()>0)
 		{
-			std::string			sfp;
-			runExternalProcClass	rp;
+			QString				results;
+			QT_RunExternalProc	qtproc;
+			if(qtproc.setCommands(QStringList()<<QString("man -w %1").arg(cliargs.extraCliArgs.constLast())))
+				results=qtproc.runCommands().trimmed();
 
-			rp.trimOP=true;
-			sfp=rp.runExternalCommands(QString("man -w %1").arg(cliargs.extraCliArgs.constLast()).toStdString(),true);
-			mpclass->mpConv->importManpage(QString::fromStdString(sfp));;
+			mpclass->mpConv->importManpage(results);
 		}
 	else if(cliargs.prefsData.contains(cliargs.hashFromKey("selectpage")))
 		{

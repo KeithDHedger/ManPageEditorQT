@@ -31,7 +31,7 @@
 #include "QT_FindClass.h"
 
 class QManpageExporter;
-class runExternalProcClass;
+class QT_RunExternalProc;
 class prefsClass;
 class AboutBoxClass;
 class QT_FindClass;
@@ -52,7 +52,7 @@ struct manProps
 	QString catagory="My set of programs";
 };
 
-#include "runExternalProc.h"
+#include "QT_RunExternalProc.h"
 #include "prefsClass.h"
 #include "QT_AboutBox.h"
 #include "QT_SpellCheck.h"

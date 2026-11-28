@@ -83,17 +83,17 @@ QString ManpageConvertClass::buildOpenSystemPage(void)
 	if(ret==0)
 		{
 			QString				command;
-			std::string			sfp;
-			runExternalProcClass	rp;
+			QString				results;
+			QT_RunExternalProc	qtproc;
 
 			if(section->currentIndex()==0)
 				command=QString("man -w %1").arg(nameedit->text());
 			else
 				command=QString("man -s%2 -w %1").arg(nameedit->text()).arg(section->currentIndex());
 
-			rp.trimOP=true;
-			sfp=rp.runExternalCommands(command.toStdString(),true);
-			return(QString::fromStdString(sfp));
+			if(qtproc.setCommands(QStringList()<<command))
+				results=qtproc.runCommands().trimmed();
+			return(results);
 		}
 	return("");
 }
@@ -127,8 +127,9 @@ void ManpageConvertClass::exportManpage(QString filepath,bool nozip)
 			dozip=newprefs.getSavedPrefValue("gzip_pages").toBool();
 			if(dozip==true || mpclass->zipPages==true)
 				{
-					runExternalProcClass	rp;
-					rp.runExternalCommands(QString("gzip -f '%1'").arg(filepath).toStdString(),false,"/dev/null");
+					QT_RunExternalProc qtproc;
+					if(qtproc.setCommands(QStringList()<<QString("gzip -f '%1'").arg(filepath)))
+						qtproc.runCommands();
 				}
 		}
 	else
@@ -153,26 +154,29 @@ void ManpageConvertClass::exportManpage(QString filepath,bool nozip)
 void ManpageConvertClass::importManpage(QString filepath)
 {
 	QString				adjfp=filepath;
-	runExternalProcClass	rp;
+	QStringList			sl;
+	QString				content;
+	QStringList			sections;
+	bool					retval;
+	QString				htmlstr;
+	QString				com;
+	QT_RunExternalProc	qtproc;
 
 	if(QFile::exists(this->mainClass->tmpFolderName+"/adpage")==true)
 		QFile::remove(this->mainClass->tmpFolderName+"/adpage");
 
 	if(filepath.endsWith(".gz"))
 		{
-			rp.runExternalCommands(QString("gunzip -c %1").arg(filepath).toStdString(),false,QString("%2/adpage").arg(this->mainClass->tmpFolderName).toStdString());
+			qtproc.setStdOutFileOption(QString("%1/adpage").arg(this->mainClass->tmpFolderName));
+			sl<<QString("gunzip -c %1").arg(filepath);
+			if(qtproc.setCommands(sl))
+				qtproc.runCommands();
 			adjfp=this->mainClass->tmpFolderName+"/adpage";
 			this->mainClass->currentFilePath="";
+			qtproc.setStdOutFileOption("");
 		}
 
-	QFile				file(adjfp);
-	QString				content;
-	QStringList			sections;
-	bool					retval;
-	QString				htmlstr;
-	QString				com;
-	std::string			sfp="";
-
+	QFile	file(adjfp);
 	retval=file.open(QIODevice::Text | QIODevice::ReadOnly);
 	if(retval==true)
 		{
@@ -195,45 +199,68 @@ void ManpageConvertClass::importManpage(QString filepath)
 
 	if(QFileInfo::exists(adjfp)==false)
 		{
-			qDebug()<<"no such manpage ...";
+			qDebug()<<adjfp<<"no such manpage ...";
 			return;
 		}
 
-	rp.trimOP=true;
-	sfp=rp.runExternalCommands(QString("cat %1| sed -n '/^.TH/p'").arg(adjfp).toStdString(),true);
-	if(sfp.empty()==true)
+	sl.clear();
+	sl<<QString("cat %1").arg(adjfp)<<QString("sed -n '/^.TH/p'");
+	content="";
+	if(qtproc.setCommands(sl))
+		content=qtproc.runCommands();
+	if(content.isEmpty()==true)
 		{
-			sfp=rp.runExternalCommands(QString("cat %1| sed -n 's/^.Dt\\(.*\\)$/.TH \\1/p'").arg(adjfp).toStdString(),true);
-			sfp=sfp+" "+rp.runExternalCommands(QString("cat %1|sed -n 's/.Dd[[:space:]]*\\(.*\\)$/\"\\1\"/p'").arg(adjfp).toStdString(),true);
+			sl.clear();
+			sl<<QString("cat %1").arg(adjfp)<<QString("sed -n 's/^.Dt\\(.*\\)$/.TH \\1/p'");
+			if(qtproc.setCommands(sl))
+				content=qtproc.runCommands();
+			sl.clear();
+			sl<<QString("cat %1").arg(adjfp)<<QString("sed -n 's/.Dd[[:space:]]*\\(.*\\)$/\"\\1\"/p'");
+			if(qtproc.setCommands(sl))
+				content=content+" "+qtproc.runCommands();
 		}
 
-	this->manString=this->mainClass->getProperties(QString::fromStdString(sfp));
+	this->manString=this->mainClass->getProperties(content);
 	this->mainClass->mainWindow->setWindowTitle(QString("Manpage for %1").arg(this->mainClass->pageProperties.name));
 
 	setenv("GROFF_SGR","1",1);
-	setenv("MANWIDTH","2000",1);
+	setenv("MANWIDTH","1000",1);
 	setenv("MAN_KEEP_FORMATTING","1",1);
 	setenv("MANROFFOPT",qPrintable(QString("-rBP=%1n -rIN=%1n").arg(INDENTSPACES)),1);
 
-	com=QString("echo -e '\n.SH \"\"'|cat '%1' -|sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'|man -l --no-justification --no-hyphenation -|ul|head -n -4").arg(adjfp);
-	sfp=rp.runExternalCommands(com.toStdString(),true);
+	sl<<QStringList()<<QString("echo -e '\n.SH \"\"'")<<QString("cat '%1' -").arg(adjfp)<<QString("sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'")<<QString("man -l --no-justification --no-hyphenation -")<<QString("ul")<<QString("head -n -4");
 
-	if(sfp.empty()==true)
+	if(qtproc.setCommands(sl))
+		content=qtproc.runCommands();
+
+	if(content.isEmpty()==true)
 		{
-			com=QString("echo -e '\n.SH \"\"'|cat '%1' -|sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'|man -l --no-justification --no-hyphenation -|head -n -4|tee \"/tmp/man.log.raw\"").arg(adjfp);
-			sfp=rp.runExternalCommands(com.toStdString(),true);
+			sl.clear();
+			content="";
+			sl<<QString("echo -e '\n.SH \"\"'")<<QString("cat '%1' -").arg(adjfp)<<QString("sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'")<<QString("man -l --no-justification --no-hyphenation -")<<QString("head -n -4");
+			if(qtproc.setCommands(sl))
+				content=qtproc.runCommands();
 		}
-	if(sfp.empty()==true)
+	
+	if(content.isEmpty()==true)
 		{
-			com=QString("echo -e '\n.SH \"\"'|cat '%1'|sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'|mandoc -l -O width=500|ul|head -n -2").arg(adjfp);
-			sfp=rp.runExternalCommands(com.toStdString(),true);
+			sl.clear();
+			content="";
+sl<<QString("echo -e '\n.SH \"\"'")<<QString("cat '%1' -").arg(adjfp)<<QString("sed 's/^\\(\\.S[Hh]\\) \\(.*\\)/\\n@SECTION@--\\2--\\n\\1 \\2/g;s/^\\(\\.S[Ss]\\) \\(.*\\)/\\n@section@++\\2++\\n\\1 \\2/g'")<<QString("mandoc -l -O indent=%1,width=1000").arg(INDENTSPACES)<<QString("ul")<<QString("head -n -2");
+			if(qtproc.setCommands(sl))
+				content=qtproc.runCommands();
+		}
+
+	if(content.isEmpty()==true)
+		{
+			qDebug()<<"Cant open man page ...";
+			return;
 		}
 
 	unsetenv("GROFF_SGR");
 	unsetenv("MANWIDTH");
 	unsetenv("MAN_KEEP_FORMATTING");
 	unsetenv("MANROFFOPT");
-	content=QString::fromStdString(sfp);
 
 	sections=content.split(QRegularExpression("@SECTION@|@section@",QRegularExpression::DotMatchesEverythingOption|QRegularExpression::InvertedGreedinessOption),Qt::KeepEmptyParts);
 

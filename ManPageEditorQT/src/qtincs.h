@@ -44,6 +44,7 @@
 #include <QToolBar>
 #include <QToolButton>
 #include <QWidget>
+#include <QProcess>
 
 #include <fstream>
 #include <getopt.h>
